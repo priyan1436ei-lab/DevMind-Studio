@@ -1,16 +1,4 @@
 @echo off
-<<<<<<< HEAD
-cd /d "%~dp0"
-call npm ci
-if errorlevel 1 goto :error
-call npm run build:win
-if errorlevel 1 goto :error
-dir /b dist-electron\*.exe
-pause
-exit /b 0
-:error
-echo Build failed. Check the first error above.
-=======
 setlocal
 echo ============================================================
 echo   DevMind Studio — Windows Standalone Installer (.exe) Build
@@ -59,6 +47,5 @@ exit /b 0
 :error
 echo.
 echo BUILD FAILED. Review the diagnostic messages above.
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
 pause
 exit /b 1

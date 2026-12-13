@@ -361,11 +361,7 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
           <span className="text-[13px] font-semibold tracking-tight text-[var(--ink-primary)]">
             DevMind Studio
           </span>
-<<<<<<< HEAD
-          <span className="text-[11px] text-[var(--ink-muted)] font-mono">v1.0.0</span>
-=======
           <span className="text-[11px] text-[var(--ink-muted)] font-mono">v2.1</span>
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
         </div>
 
         <div className="flex items-center gap-3 text-[11px] text-[var(--ink-secondary)] win-no-drag">
@@ -466,11 +462,7 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
             </div>
 
             <div className="text-[11px] font-mono text-[var(--ink-muted)] pt-4 border-t border-[var(--border-hairline)]">
-<<<<<<< HEAD
-              DevMind Studio 1.0.0 · MIT License
-=======
               Hybrid Core 2.1.0 · MIT License
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
             </div>
           </div>
 

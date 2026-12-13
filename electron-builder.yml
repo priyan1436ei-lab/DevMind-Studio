@@ -4,17 +4,9 @@ copyright: Copyright © 2026 DevMind Systems
 compression: maximum
 publish: null
 asar: true
-<<<<<<< HEAD
-npmRebuild: false
 asarUnpack:
   - electron/assets/**/*
   - dist-server/**/*
-  - node_modules/node-pty/prebuilds/**/*
-=======
-asarUnpack:
-  - electron/assets/**/*
-  - dist-server/**/*
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
 directories:
   buildResources: electron/assets
   output: dist-electron
@@ -29,10 +21,6 @@ files:
   - "!server/**"
   - "!server.ts"
   - "!node_modules/**"
-<<<<<<< HEAD
-  - node_modules/node-pty/**/*
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   - "!**/*.map"
   - "!security_spec.md"
 win:

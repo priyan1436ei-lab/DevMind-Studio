@@ -737,11 +737,7 @@ async function runSuite() {
       });
       assert.equal(goodCfgRes.status, 200);
       assert.equal(goodCfgRes.json.ok, true);
-<<<<<<< HEAD
-      assert.equal(goodCfgRes.json.supabase, 'configured');
-=======
       assert.equal(goodCfgRes.json.supabase, 'connected');
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
 
       const missingRes = await apiRequest(baseUrl, 'POST', '/api/v1/auth/supabase/verify', {
         body: {},
@@ -861,11 +857,7 @@ async function runSuite() {
   }
 }
 
-<<<<<<< HEAD
-runSuite().then(() => process.exit(0)).catch((err) => {
-=======
 runSuite().catch((err) => {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   console.error('[E2E Suite Fatal Error]', err);
   process.exit(1);
 });

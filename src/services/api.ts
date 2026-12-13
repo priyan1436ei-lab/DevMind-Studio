@@ -1091,15 +1091,6 @@ export const devmindApi = {
       body: JSON.stringify({ input, isCommandLine }),
     }),
 
-<<<<<<< HEAD
-  resizeTerminalSession: (sessionId: string, cols: number, rows: number) =>
-    request<{ ok: boolean }>(`/api/v1/terminal/sessions/${sessionId}/resize`, {
-      method: 'POST',
-      body: JSON.stringify({ cols, rows }),
-    }),
-
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   interruptTerminalSession: (sessionId: string) =>
     request<{ ok: boolean }>(`/api/v1/terminal/sessions/${sessionId}/interrupt`, {
       method: 'POST',

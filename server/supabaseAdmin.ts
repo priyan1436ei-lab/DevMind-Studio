@@ -143,12 +143,7 @@ export async function supabaseAuthMiddleware(
     return;
   }
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : header.trim();
-<<<<<<< HEAD
-  // Local opaque workspace credentials never belong at the external JWT verifier.
-  if (!/^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$/.test(token)) {
-=======
   if (!token) {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     next();
     return;
   }

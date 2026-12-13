@@ -21,13 +21,7 @@ import type {
   ExtensionRuntimeLog,
   SecurityFinding,
 } from '../types/devmind';
-<<<<<<< HEAD
-const VsCodeTerminalPane = React.lazy(async () => ({
-  default: (await import('./VsCodeTerminalPane')).VsCodeTerminalPane,
-}));
-=======
 import { VsCodeTerminalPane } from './VsCodeTerminalPane';
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
 
 export type WorkbenchTab = 'problems' | 'extensions' | 'audit' | 'terminal';
 
@@ -340,21 +334,12 @@ export const BottomWorkbenchPanel: React.FC<BottomWorkbenchPanelProps> = ({
             )
           )}
           {activeTab === 'terminal' && (
-<<<<<<< HEAD
-            <React.Suspense fallback={<span role="status">Loading terminal…</span>}>
-              <VsCodeTerminalPane
-=======
             <VsCodeTerminalPane
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
               activeProjectId={activeProjectId}
               projectName={projectName}
               visible={activeTab === 'terminal' && !collapsed}
               onStatusChange={setTerminalBusy}
             />
-<<<<<<< HEAD
-            </React.Suspense>
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
           )}
         </div>
       )}
