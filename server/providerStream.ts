@@ -5,10 +5,6 @@ export async function readProviderStream(response: Response, prompt: string, emi
   if (!response.body) throw new Error('Provider returned an empty stream.');
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '', text = '', complete = false, terminal = false;
-<<<<<<< HEAD
-  let received = 0;
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   let finishReason: string | undefined;
   let promptTokens = Math.ceil(prompt.length / 4);
   let completionTokens: number | undefined;
@@ -39,24 +35,6 @@ export async function readProviderStream(response: Response, prompt: string, emi
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-<<<<<<< HEAD
-      received += value.length;
-      if (received > 32 * 1024 * 1024) throw new Error('Provider stream exceeds size limit.');
-      // Only rescan the previous chunk's tail for a split CRLF delimiter.
-      const delimiter = /\r?\n\r?\n/g;
-      delimiter.lastIndex = Math.max(0, buffer.length - 3);
-      buffer += value;
-      let boundary;
-      while ((boundary = delimiter.exec(buffer))) {
-        if (boundary.index > 2 * 1024 * 1024) throw new Error('Provider event exceeds size limit.');
-        consume(buffer.slice(0, boundary.index));
-        buffer = buffer.slice(delimiter.lastIndex);
-        delimiter.lastIndex = 0;
-        if (terminal) break;
-      }
-      if (terminal) break;
-      if (buffer.length > 2 * 1024 * 1024) throw new Error("Provider event exceeds size limit.");
-=======
       buffer += value;
       let boundary;
       while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
@@ -65,7 +43,6 @@ export async function readProviderStream(response: Response, prompt: string, emi
         if (terminal) break;
       }
       if (terminal) break;
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     }
     if (!terminal && buffer.trim()) consume(buffer);
     if (!complete) throw new Error('Provider stream interrupted before the completion event.');

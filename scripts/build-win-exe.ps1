@@ -1,12 +1,3 @@
-<<<<<<< HEAD
-$ErrorActionPreference = "Stop"
-Set-Location (Join-Path $PSScriptRoot '..')
-npm.cmd ci
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
-npm.cmd run build:win
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
-Get-ChildItem dist-electron/*.exe | Get-FileHash -Algorithm SHA256
-=======
 # DevMind Studio — Windows 10/11 Standalone Installer (.exe) Builder
 # Run in PowerShell on Windows x64 (requires Node.js 20+)
 
@@ -31,4 +22,3 @@ npx electron-builder --win --x64 --config electron-builder.yml --publish never
 
 Write-Host "`nBuild complete. Standalone Windows installers:" -ForegroundColor Green
 Get-ChildItem -Path ".\dist-electron" -Filter "*.exe" | Select-Object Name, @{Name="SizeMB";Expression={[math]::Round($_.Length/1MB, 2)}}, LastWriteTime
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc

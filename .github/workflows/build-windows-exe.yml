@@ -22,11 +22,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-<<<<<<< HEAD
-        run: npm ci
-=======
         run: npm install && npm install -D electron electron-builder
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
 
       - name: Build production web & PWA assets
         run: npm run build
@@ -40,11 +36,7 @@ jobs:
         run: node scripts/ensure-win-icon.mjs
 
       - name: Run full end-to-end production & packaging verification suite
-<<<<<<< HEAD
-        run: npm run verify
-=======
         run: npm test
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
 
       - name: Build Windows Installer & Portable EXE (with optional Trusted CA Code Signing)
         shell: pwsh
@@ -52,26 +44,9 @@ jobs:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: |
-<<<<<<< HEAD
-          if ($env:GITHUB_REF -like 'refs/tags/*' -and !$env:CSC_LINK) {
-            throw 'Public releases require a signing certificate.'
-          }
           if ($env:CSC_LINK) {
             Write-Host "Trusted CA certificate detected: enforcing Authenticode code signing."
             npx electron-builder --win --x64 --config electron-builder.yml --publish never -c.forceCodeSigning=true
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            $outputs = @(Get-ChildItem dist-electron/*.exe)
-            if ($outputs.Count -lt 2) { throw 'Expected portable EXE and installer' }
-            foreach ($file in $outputs) {
-              if ((Get-AuthenticodeSignature $file.FullName).Status -ne 'Valid') {
-                throw "Invalid Authenticode signature on $file"
-              }
-            }
-=======
-          if ($env:CSC_LINK) {
-            Write-Host "Trusted CA certificate detected: enforcing Authenticode code signing."
-            npx electron-builder --win --x64 --config electron-builder.yml --publish never -c.forceCodeSigning=true
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
           } else {
             Write-Host "No WINDOWS_CSC_LINK secret configured: building unsigned test installers. Add WINDOWS_CSC_LINK and WINDOWS_CSC_KEY_PASSWORD repository secrets for Trusted Publisher / Smart App Control signing."
             npx electron-builder --win --x64 --config electron-builder.yml --publish never

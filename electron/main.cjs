@@ -603,11 +603,7 @@ async function createWindow() {
       const isLocalBackend =
         (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
         Number(parsed.port) === backendPort;
-<<<<<<< HEAD
-      if (!isLocalBackend && !isAllowedAuthPopupUrl(targetUrl)) {
-=======
       if (!isLocalBackend) {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
         event.preventDefault();
       }
     } catch {

@@ -171,21 +171,6 @@ export async function startServer(
       "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
     );
 
-<<<<<<< HEAD
-    if (/^\/api(?:\/|$)/i.test(req.path)) {
-      res.setHeader('Cache-Control', 'no-store');
-      const host = req.headers.host?.toLowerCase();
-      if (['localhost', '127.0.0.1', '::1'].includes(HOST)) {
-        const port = req.socket.localPort;
-        if (!host || !['localhost', '127.0.0.1', '[::1]'].some(name =>
-          host === name + ':' + port || (port === 80 && host === name))) {
-          return res.status(403).json({ error: 'Invalid local Host header.' });
-        }
-      }
-      const origin = req.headers.origin;
-      if (origin !== undefined && origin !== req.protocol + '://' + host) {
-        return res.status(403).json({ error: 'Cross-origin API request rejected.' });
-=======
     // Block cross-origin browser requests to local API routes (DNS-rebinding / CSRF protection)
     const originHeader = req.headers.origin;
     if (req.path.startsWith('/api/') && typeof originHeader === 'string' && originHeader !== 'null') {
@@ -198,16 +183,11 @@ export async function startServer(
         }
       } catch {
         return res.status(403).json({ error: 'Invalid request Origin header.' });
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
       }
     }
     next();
   });
 
-<<<<<<< HEAD
-  app.use('/api/v1/auth', express.json({ limit: '256kb' }));
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
   app.use((req, _res, next) => {
@@ -228,10 +208,6 @@ export async function startServer(
       }
       const errObj = err as { type?: string; status?: number; statusCode?: number } | null;
       if (errObj && (errObj.type === 'entity.too.large' || errObj.status === 413 || errObj.statusCode === 413)) {
-<<<<<<< HEAD
-        if (/^\/api\/v1\/auth\//i.test(_req.path)) return res.status(413).json({ error: 'Authentication payload exceeds 256 KB.' });
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
         return res.status(413).json({
           error:
             'Workspace payload exceeds 50 MB server limit. Please exclude virtual environments (.venv / venv), build outputs, or click "Auto-Trim Largest Files".',
@@ -250,11 +226,7 @@ export async function startServer(
       ok: true,
       service: 'devmind-studio-core',
       timestamp: new Date().toISOString(),
-<<<<<<< HEAD
-      supabase: isSupabaseConfigured() ? 'configured' : 'not_configured',
-=======
       supabase: isSupabaseConfigured() ? 'connected' : 'not_configured',
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     });
   });
 
@@ -264,10 +236,6 @@ export async function startServer(
 
   const authRateLimiter = createSlidingWindowRateLimiter(30, 60_000);
   const terminalRateLimiter = createSlidingWindowRateLimiter(45, 60_000);
-<<<<<<< HEAD
-  const terminalInputRateLimiter = createSlidingWindowRateLimiter(6000, 60_000);
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   app.use('/api/v1/auth/login', authRateLimiter);
   app.use('/api/v1/auth/test-llm', authRateLimiter);
   app.use('/api/v1/auth/models', authRateLimiter);
@@ -290,11 +258,7 @@ export async function startServer(
       const url = String(req.body?.supabaseUrl ?? '').trim();
       const anonKey = String(req.body?.supabaseAnonKey ?? '').trim();
       configureSupabaseRuntime({ url, anonKey });
-<<<<<<< HEAD
-      res.json({ ok: true, supabase: isSupabaseConfigured() ? 'configured' : 'not_configured' });
-=======
       res.json({ ok: true, supabase: isSupabaseConfigured() ? 'connected' : 'not_configured' });
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid Supabase configuration.' });
     }
@@ -382,12 +346,7 @@ export async function startServer(
       res.write(`: heartbeat\n\n`);
     }, 25000);
 
-<<<<<<< HEAD
-    keepAlive.unref();
-    res.once('close', () => {
-=======
     req.on('close', () => {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
       clearInterval(keepAlive);
       activeSseResponses.delete(res);
       store.events.off('sync', sendEvent);
@@ -683,12 +642,7 @@ export async function startServer(
       res.write(': heartbeat\n\n');
     }, 25000);
 
-<<<<<<< HEAD
-    keepAlive.unref();
-    res.once('close', () => {
-=======
     req.on('close', () => {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
       clearInterval(keepAlive);
       activeSseResponses.delete(res);
       rec.events.off('data', onData);
@@ -918,11 +872,7 @@ export async function startServer(
       const offset = typeof req.query.offset === 'string' ? parseInt(req.query.offset, 10) || 0 : 0;
 
       const openVsxUrl = `https://open-vsx.org/api/-/search?query=${encodeURIComponent(query)}&size=${size}&offset=${offset}`;
-<<<<<<< HEAD
-      const searchRegistry = () => fetch(openVsxUrl, {
-=======
       const response = await fetch(openVsxUrl, {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
         headers: {
           'User-Agent': 'DevMind-Studio/2.2 (VSCode-Compatible-Client)',
           Accept: 'application/json',
@@ -930,15 +880,6 @@ export async function startServer(
         signal: AbortSignal.timeout(10000),
       });
 
-<<<<<<< HEAD
-      let response = await searchRegistry();
-      if ([502, 503, 504].includes(response.status)) {
-        await response.body?.cancel();
-        await new Promise(resolve => setTimeout(resolve, 250));
-        response = await searchRegistry();
-      }
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
       if (!response.ok) {
         return res.status(502).json({ error: `Open VSX Registry returned status ${response.status}` });
       }
@@ -1275,11 +1216,7 @@ export async function startServer(
     }
   });
 
-<<<<<<< HEAD
-  app.post('/api/v1/terminal/sessions/:id/input', requireSession, terminalInputRateLimiter, (req, res) => {
-=======
   app.post('/api/v1/terminal/sessions/:id/input', requireSession, terminalRateLimiter, (req, res) => {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     try {
       const shellPolicy = evaluatePolicy('arbitrary_shell', store.policies);
       if (shellPolicy.blocked) {
@@ -1288,23 +1225,14 @@ export async function startServer(
       }
       const input = typeof req.body?.input === 'string' ? req.body.input : '';
       const isCommandLine = Boolean(req.body?.isCommandLine);
-<<<<<<< HEAD
-      const commands = terminalManager.writeInput(req.params.id, input, isCommandLine);
-      for (const command of commands) {
-=======
       terminalManager.writeInput(req.params.id, input, isCommandLine);
       if (isCommandLine && input.trim()) {
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
         store.logAudit({
           actor: 'developer',
           eventType: 'TERMINAL_EXEC',
           resourceType: 'terminal',
           resourceId: req.params.id,
-<<<<<<< HEAD
-          summary: `Terminal input: "${command.trim().slice(0, 60)}"`,
-=======
           summary: `Terminal input: "${input.trim().slice(0, 60)}"`,
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
         });
       }
       res.json({ ok: true });
@@ -1315,19 +1243,6 @@ export async function startServer(
     }
   });
 
-<<<<<<< HEAD
-  app.post('/api/v1/terminal/sessions/:id/resize', requireSession, terminalRateLimiter, (req, res) => {
-    try {
-      const { cols, rows } = req.body ?? {};
-      terminalManager.resizeSession(req.params.id, Number(cols), Number(rows));
-      res.json({ ok: true });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to resize terminal.' });
-    }
-  });
-
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   app.post('/api/v1/terminal/sessions/:id/interrupt', requireSession, (req, res) => {
     try {
       terminalManager.interruptSession(req.params.id);
@@ -1817,12 +1732,6 @@ export async function startServer(
       : process.env.DEVMIND_DIST_DIR
       ? path.resolve(process.env.DEVMIND_DIST_DIR)
       : path.resolve(process.cwd(), 'dist');
-<<<<<<< HEAD
-    app.use('/assets', express.static(path.join(distDir, 'assets'), {
-      immutable: true, maxAge: '1y',
-    }));
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));

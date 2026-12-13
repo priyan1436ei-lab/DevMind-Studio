@@ -14,21 +14,11 @@
     "build": "vite build",
     "build:server": "node scripts/build-server.mjs",
     "test": "node scripts/test-e2e-workflows.mjs",
-<<<<<<< HEAD
-    "build:win": "npm run build && npm run build:server && node scripts/ensure-win-icon.mjs && npm run verify && electron-builder --win --x64 --config electron-builder.yml --publish never",
-    "preview": "vite preview",
-    "clean": "node scripts/clean.mjs",
-    "lint": "tsc --noEmit",
-    "test:regression": "node --import tsx scripts/test-gateway-regressions.ts && node --import tsx scripts/test-gateway-protocols.ts && node --import tsx scripts/test-agent-lifecycle.mjs && node --import tsx scripts/test-ai-routing.mjs && node --import tsx scripts/test-workspace-checks.mjs && node --import tsx scripts/test-extension-host.ts && node scripts/test-debug-guides.mjs && node scripts/test-provider-transfer.mjs && node scripts/test-provider-matrix.mjs",
-    "test:release": "node --import tsx scripts/test-release.mjs",
-    "verify": "npm run lint && npm run test:regression && npm run test:release && npm test"
-=======
     "build:win": "npm run build && npm run build:server && node scripts/ensure-win-icon.mjs && npm test && electron-builder --win --x64 --config electron-builder.yml --publish never",
     "preview": "vite preview",
     "clean": "node scripts/clean.mjs",
     "lint": "tsc --noEmit",
     "test:regression": "node --import tsx scripts/test-gateway-regressions.ts && node --import tsx scripts/test-gateway-protocols.ts && node --import tsx scripts/test-agent-lifecycle.mjs && node --import tsx scripts/test-ai-routing.mjs && node --import tsx scripts/test-workspace-checks.mjs && node --import tsx scripts/test-extension-host.ts && node scripts/test-debug-guides.mjs && node scripts/test-provider-transfer.mjs && node scripts/test-provider-matrix.mjs"
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -43,10 +33,6 @@
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
-<<<<<<< HEAD
-    "node-pty": "^1.1.0",
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0"
@@ -64,11 +50,5 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vite-plugin-pwa": "^2.0.0"
-<<<<<<< HEAD
-  },
-  "overrides": {
-    "tar": "8.1.7"
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
   }
 }

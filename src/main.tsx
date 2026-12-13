@@ -8,12 +8,6 @@ import './index.css';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   if (import.meta.env.PROD) {
-<<<<<<< HEAD
-    if ('caches' in window) {
-      void caches.delete('devmind-api-cache').catch(() => {});
-    }
-=======
->>>>>>> d8caaefa19b9f4773ee290933f39b7d54fab6afc
     registerSW({
       immediate: true,
       onOfflineReady() {
