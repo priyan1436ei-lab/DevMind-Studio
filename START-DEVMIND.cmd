@@ -7,5 +7,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Open http://localhost:3000 after the server starts.
-node dist-server/server.cjs
+call npm start
 pause

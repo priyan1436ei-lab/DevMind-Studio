@@ -797,7 +797,11 @@ export function App() {
   };
 
   const handleDecideApproval = async (approvalId: string, decision: 'approve' | 'reject') => {
-    const res = await devmindApi.decideApproval(approvalId, decision);
+    const res = await devmindApi.decideApproval(approvalId, decision).catch((error) => {
+      showToast(error instanceof Error ? error.message : 'Approval failed.');
+      return null;
+    });
+    if (!res) return;
     setTasks((prev) => dedupeById(prev.map((t) => (t.id === res.task.id ? res.task : t))));
     setProjects((prev) => dedupeById(prev.map((p) => (p.id === res.project.id ? res.project : p))));
     setSecurityFindings(dedupeById(res.securityFindings));
@@ -808,11 +812,20 @@ export function App() {
     if (pendingDiff && res.task.changes.some((c) => c.id === pendingDiff.id)) {
       setPendingDiff(null);
     }
-    showToast(decision === 'approve' ? 'Patches applied to workspace.' : 'Patch proposal rejected.');
+    const status = res.task.approvals.find(a => a.id === approvalId)?.status;
+    if (status === 'approved' && res.task.status === 'completed' && !res.task.rollbackSnapshot?.restored) {
+      showToast('Patches applied to workspace.');
+    } else {
+      showToast(status === 'rejected' ? 'Patch proposal rejected.' : 'No patch application confirmed.');
+    }
   };
 
   const handleRollbackTask = async (taskId: string) => {
-    const res = await devmindApi.rollbackTask(taskId);
+    const res = await devmindApi.rollbackTask(taskId).catch((error) => {
+      showToast(error instanceof Error ? error.message : 'Rollback failed.');
+      return null;
+    });
+    if (!res) return;
     setTasks((prev) => dedupeById(prev.map((t) => (t.id === res.task.id ? res.task : t))));
     setProjects((prev) => dedupeById(prev.map((p) => (p.id === res.project.id ? res.project : p))));
     setSecurityFindings(dedupeById(res.securityFindings));

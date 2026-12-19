@@ -2092,6 +2092,7 @@ You are running as a laptop-friendly Software Bug Auditor & Fix Advisor. List ev
         return task;
       }
 
+      this.checkPatchBase(task, project);
       return this.applyChangesAndReview(task, project);
     } catch (err) {
       if ((task.status as string) === 'cancelled') return task;
@@ -2130,8 +2131,9 @@ You are running as a laptop-friendly Software Bug Auditor & Fix Advisor. List ev
       throw new Error(`Approval request not found: ${approvalId}`);
     }
 
-    if (targetApproval.status !== 'pending') {
-      return targetTask;
+    if (decision !== 'approve' && decision !== 'reject') throw new Error('Invalid approval decision.');
+    if (targetApproval.status !== 'pending' || targetTask.status !== 'awaiting_approval') {
+      throw new Error('Approval is no longer pending. Refresh the task.');
     }
 
     if (new Date(targetApproval.expiresAt).getTime() < Date.now()) {
@@ -2142,6 +2144,7 @@ You are running as a laptop-friendly Software Bug Auditor & Fix Advisor. List ev
       throw new Error('Approval checkpoint expired (15-minute window elapsed).');
     }
 
+    if (decision === 'approve') this.checkPatchBase(targetTask, this.getProject(targetTask.projectId));
     targetApproval.decidedAt = new Date().toISOString();
     targetApproval.decidedBy = 'developer';
 
@@ -2181,6 +2184,15 @@ You are running as a laptop-friendly Software Bug Auditor & Fix Advisor. List ev
 
     const project = this.getProject(targetTask.projectId);
     return this.applyChangesAndReview(targetTask, project);
+  }
+
+  private checkPatchBase(task: AgentTask, project: Project): void {
+    for (const change of task.changes) {
+      const current = project.files.find(file => file.path === change.filePath);
+      if (change.changeType === 'create' ? !!current : !current || current.content !== change.originalContent) {
+        throw new Error(`File changed since preview: ${change.filePath}. Reject and regenerate the patch.`);
+      }
+    }
   }
 
   private applyChangesAndReview(task: AgentTask, project: Project): AgentTask {
@@ -2256,6 +2268,14 @@ You are running as a laptop-friendly Software Bug Auditor & Fix Advisor. List ev
     if (!task.rollbackSnapshot) throw new Error('No rollback snapshot exists for this task.');
 
     const project = this.getProject(task.projectId);
+    if (task.rollbackSnapshot.restored) throw new Error('Snapshot already restored.');
+    // Validate every file before writing any of them.
+    for (const change of task.changes) {
+      const current = project.files.find(file => file.path === change.filePath);
+      if (!current || current.content !== change.proposedContent) {
+        throw new Error(`Rollback stopped. Preserve newer edits in ${change.filePath} before retrying.`);
+      }
+    }
     for (const snap of task.rollbackSnapshot.files) {
       const idx = project.files.findIndex((f) => f.path === snap.path);
       const originalChange = task.changes.find((change) => change.filePath === snap.path);

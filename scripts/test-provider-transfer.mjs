@@ -142,6 +142,31 @@ try {
   assert.ok(requests.some(content => content.includes(objective) && content.includes('greeting.ts')));
   await observe('task_updated');
   console.log('PASS: agent sends repository context, receives unique patch and publishes live task event');
+  const decide = (t, decision, status = 200) => request(
+    '/approvals/' + t.approvals[0].id + '/decision', 'POST', { decision }, status);
+  const save = content => request('/projects/' + project.id + '/files', 'PUT', { path: 'greeting.ts', content });
+  const propose = async () => (await request('/agent/tasks', 'POST', {
+    projectId: project.id, description: objective, title: 'Retry', executionMode: 'approval'
+  }, 201)).task;
+  const contentOf = response => response.project.files.find(f => f.path === 'greeting.ts').content;
+  await decide(task, undefined, 400);
+  await decide(task, 'unknown', 400);
+  await save('manual edit');
+  assert.match((await decide(task, 'approve', 400)).error, /changed since preview/);
+  assert.equal(contentOf(await decide(task, 'reject')), 'manual edit');
+  await decide(task, 'approve', 400);
+  const retry = await propose();
+  assert.equal(contentOf(await decide(retry, 'approve')), replacement);
+  const undo = status => request('/agent/tasks/' + retry.id + '/rollback', 'POST', {}, status);
+  await save('later edit');
+  assert.match((await undo(400)).error, /Rollback stopped/);
+  await save(replacement);
+  assert.equal(contentOf(await undo(200)), 'manual edit');
+  await save('after restore');
+  assert.match((await undo(400)).error, /already restored/);
+  assert.equal(contentOf(await decide(await propose(), 'reject')), 'after restore');
+  console.log('PASS: explicit decisions, stale previews, manual edits and one-time rollback');
+
   const invalid = await request('/auth/test-llm', 'POST', { ...config, model: 'invalid-shape' }, 400);
   assert.ok(invalid.error);
   await request('/auth/llm-config', 'PUT', { ...config, model: 'invalid-shape' }, 400);

@@ -1082,7 +1082,11 @@ export async function startServer(
 
   app.post('/api/v1/approvals/:id/decision', async (req, res) => {
     try {
-      const decision = req.body?.decision === 'reject' ? 'reject' : 'approve';
+      const decision = req.body?.decision;
+      if (decision !== 'approve' && decision !== 'reject') {
+        res.status(400).json({ error: 'Choose approve or reject.' });
+        return;
+      }
       const task = await store.decideApproval(req.params.id, decision);
       const project = store.getProject(task.projectId);
       const securityFindings = store.getSecurityFindings(task.projectId);
