@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
-import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 // Controlled integration tests, not claims of live commercial-provider access.
 // Build the production server independently to avoid stale/shared build artifacts.
-const directory = await mkdtemp(path.join(tmpdir(), 'devmind-provider-matrix-'));
+const directory = await mkdtemp(path.join(fileURLToPath(new URL('..', import.meta.url)), 'devmind-provider-matrix-'));
 Object.assign(process.env, { DEVMIND_EMBEDDED: '1', NODE_ENV: 'production', DEVMIND_DATA_DIR: directory });
 const nonce = randomUUID();
 const apiKey = `matrix-key-${nonce}`;
@@ -87,7 +87,7 @@ async function request(route, method = 'GET', body, status = 200) {
 }
 
 try {
-  await build({ entryPoints: ['server.ts'], outfile: path.join(directory, 'server.cjs'), bundle: true, platform: 'node', target: 'node20', format: 'cjs', external: ['vite'], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent' });
+  await build({ entryPoints: ['server.ts'], outfile: path.join(directory, 'server.cjs'), bundle: true, platform: 'node', target: 'node20', format: 'cjs', external: ['vite', 'node-pty'], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent' });
   await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
   const { startServer } = await import(pathToFileURL(path.join(directory, 'server.cjs')).href);
   const started = await startServer({ port: 0, host: '127.0.0.1', dataDir: directory, distDir: path.resolve('dist') });
