@@ -666,6 +666,34 @@ export const SettingsPolicyView: React.FC<SettingsPolicyViewProps> = ({
           </p>
           <p className="text-[11px] text-[var(--ink-muted)]">{providerProtocolHelp(provider)}</p>
           {session.aiRoutingMode === 'local' && <p className="text-xs text-[var(--status-warning)]" role="status">Local-only routing is active. Saving a cloud key does not change your routing mode.</p>}
+          <fieldset className="rounded-lg border border-[var(--border-hairline)] p-3 space-y-2" disabled={savingLlm || testingLlm || discoveringModels}>
+            <legend className="px-1 text-xs font-semibold">Connect my local LLM</legend>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { name: 'llama.cpp', port: 8080 },
+                { name: 'LM Studio', port: 1234 },
+                { name: 'My API', port: 8000 },
+              ].map(({ name, port }) => (
+                <button key={port} type="button"
+                  className="rounded-lg border border-[var(--border-strong)] px-3 py-1 text-xs hover:bg-[var(--surface-hover)]"
+                  onClick={() => {
+                    handleProviderSelect('custom');
+                    setBaseUrl(`http://127.0.0.1:${port}/v1`);
+                    setModel('');
+                    setDiscoveredModels([]);
+                    setModelDiscoveryFeedback(null);
+                  }}>
+                  {name} · {port}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Start your OpenAI-compatible server on the DevMind backend machine.
+              Choose a preset, adjust the port if needed, then discover models or enter your model ID.
+              Test the connection before saving. Use Auto or Online AI Only for this provider.
+              Local-only routing uses Ollama.
+            </p>
+          </fieldset>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-[11px] text-[var(--ink-secondary)] mb-1">Provider</label>
