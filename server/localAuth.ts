@@ -110,15 +110,21 @@ export class LocalProfileStore {
   }
 
   public flush(): void {
+    this.persist(this.profiles, false);
+  }
+
+  private persist(next: Map<string, StoredLocalProfileRecord>, required = true): void {
     try {
       const disk: LocalProfilesDiskFormat = {
         schemaVersion: SCHEMA_VERSION,
-        profiles: Array.from(this.profiles.values()),
+        profiles: Array.from(next.values()),
       };
       atomicWriteJson(this.filePath, disk);
     } catch {
-      // Non-fatal in read-only containers
+      if (required) throw new Error('Could not save local profiles. Check disk space and folder permissions.');
+      return;
     }
+    this.profiles = next;
   }
 
   public listProfiles(): LocalProfile[] {
@@ -167,8 +173,7 @@ export class LocalProfileStore {
       record.passcodeHash = hashPasscode(passcode, salt);
     }
 
-    this.profiles.set(record.id, record);
-    this.flush();
+    this.persist(new Map(this.profiles).set(record.id, record));
     return this.toPublic(record);
   }
 
@@ -213,19 +218,21 @@ export class LocalProfileStore {
     if (!rec) {
       throw new Error('Local profile not found.');
     }
-    rec.linkedCloudUid = cloudUid?.trim() || undefined;
-    rec.linkedCloudEmail = cloudEmail?.trim() || undefined;
-    delete rec.linkedFirebaseUid;
-    delete rec.linkedFirebaseEmail;
-    rec.lastActiveAt = new Date().toISOString();
-    this.flush();
-    return this.toPublic(rec);
+    const updated = { ...rec };
+    updated.linkedCloudUid = cloudUid?.trim() || undefined;
+    updated.linkedCloudEmail = cloudEmail?.trim() || undefined;
+    delete updated.linkedFirebaseUid;
+    delete updated.linkedFirebaseEmail;
+    updated.lastActiveAt = new Date().toISOString();
+    this.persist(new Map(this.profiles).set(id, updated));
+    return this.toPublic(updated);
   }
 
   public deleteProfile(id: string): boolean {
-    const existed = this.profiles.delete(id);
+    const next = new Map(this.profiles);
+    const existed = next.delete(id);
     if (existed) {
-      this.flush();
+      this.persist(next);
     }
     return existed;
   }
