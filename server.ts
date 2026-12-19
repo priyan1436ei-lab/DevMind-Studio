@@ -235,6 +235,7 @@ export async function startServer(
   });
 
   const authRateLimiter = createSlidingWindowRateLimiter(30, 60_000);
+  const keyboardLimiter = createSlidingWindowRateLimiter(1200, 60_000);
   const terminalRateLimiter = createSlidingWindowRateLimiter(45, 60_000);
   app.use('/api/v1/auth/login', authRateLimiter);
   app.use('/api/v1/auth/test-llm', authRateLimiter);
@@ -1220,7 +1221,7 @@ export async function startServer(
     }
   });
 
-  app.post('/api/v1/terminal/sessions/:id/input', requireSession, terminalRateLimiter, (req, res) => {
+  app.post('/api/v1/terminal/sessions/:id/input', requireSession, keyboardLimiter, (req, res) => {
     try {
       const shellPolicy = evaluatePolicy('arbitrary_shell', store.policies);
       if (shellPolicy.blocked) {
@@ -1244,6 +1245,15 @@ export async function startServer(
       const msg = err instanceof Error ? err.message : 'Failed to write terminal input.';
       const status = msg.startsWith('Blocked ') ? 403 : 400;
       res.status(status).json({ error: msg });
+    }
+  });
+
+  app.post('/api/v1/terminal/sessions/:id/resize', requireSession, (req, res) => {
+    try {
+      terminalManager.resize(req.params.id, req.body?.cols, req.body?.rows);
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Resize failed' });
     }
   });
 

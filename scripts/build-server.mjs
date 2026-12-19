@@ -18,7 +18,7 @@ async function buildStandaloneServer() {
     platform: 'node',
     target: 'node20',
     format: 'cjs',
-    external: ['vite'],
+    external: ['vite', 'node-pty'],
     define: {
       'process.env.NODE_ENV': '"production"',
     },

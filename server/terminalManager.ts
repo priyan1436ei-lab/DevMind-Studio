@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, type IPty } from 'node-pty';
 import { isDangerousTerminalCommand, sanitizeTerminalEnv } from './securityEngine.ts';
 
 export type ShellProfileId = 'powershell' | 'pwsh' | 'cmd' | 'git-bash' | 'bash' | 'zsh' | 'sh';
@@ -36,7 +36,8 @@ interface InternalTerminalSession {
   shellLabel: string;
   cwd: string;
   projectId?: string;
-  process: ChildProcessWithoutNullStreams;
+  process: IPty;
+  pendingLine: string;
   status: 'running' | 'exited';
   exitCode: number | null;
   scrollback: string;
@@ -135,45 +136,14 @@ export function getAvailableShellProfiles(): ShellProfileInfo[] {
 
 function buildShellSpawnSpec(profile: ShellProfileInfo): { exe: string; args: string[] } {
   if (profile.id === 'powershell' || profile.id === 'pwsh') {
-    // Persistent interactive PowerShell REPL loop with unbuffered UTF-8 streaming and real location prompt
-    const psScript = [
-      '$ErrorActionPreference = "Continue";',
-      '$__esc = [char]27;',
-      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
-      '[Console]::InputEncoding = [System.Text.Encoding]::UTF8;',
-      'function PromptStr { return "$__esc[32mPS " + (Get-Location).Path + "$__esc[0m> "; }',
-      '[Console]::Write((PromptStr));',
-      'while (($__dmLine = [Console]::In.ReadLine()) -ne $null) {',
-      '  $__t = $__dmLine.Trim();',
-      '  if ($__t -eq "exit") { break }',
-      '  if ($__t -eq "cls" -or $__t -eq "clear") { [Console]::Write("$__esc[2J$__esc[3J$__esc[H"); [Console]::Write((PromptStr)); continue }',
-      '  if ($__t.Length -gt 0) {',
-      '    try {',
-      '      Invoke-Expression $__dmLine 2>&1 | Out-String -Stream | ForEach-Object { [Console]::WriteLine($_) }',
-      '    } catch {',
-      '      [Console]::WriteLine("$__esc[31m" + $_.Exception.Message + "$__esc[0m")',
-      '    }',
-      '  }',
-      '  [Console]::Write((PromptStr));',
-      '}',
-    ].join(' ');
-    return {
-      exe: profile.executable,
-      args: ['-NoLogo', '-NoProfile', '-Command', psScript],
-    };
+    return { exe: profile.executable, args: ['-NoLogo'] };
   }
-
-  if (profile.id === 'cmd') {
-    return {
-      exe: profile.executable,
-      args: ['/Q', '/K', 'prompt $E[32m$P$E[0m$G '],
-    };
-  }
+  if (profile.id === 'cmd') return { exe: profile.executable, args: [] };
 
   if (profile.id === 'git-bash') {
     return {
       exe: profile.executable,
-      args: ['--login', '-i'],
+      args: ['-i'],
     };
   }
 
@@ -203,10 +173,8 @@ export class TerminalManager {
   }
 
   private appendScrollback(rec: InternalTerminalSession, text: string): void {
-    // Normalize bare LF to CRLF so xterm.js renders newlines cleanly at column 0
-    const normalized = text.replace(/\r?\n/g, '\r\n');
-    rec.scrollback = (rec.scrollback + normalized).slice(-MAX_SCROLLBACK_CHARS);
-    rec.events.emit('data', { type: 'output', chunk: normalized });
+    rec.scrollback = (rec.scrollback + text).slice(-MAX_SCROLLBACK_CHARS);
+    rec.events.emit('data', { type: 'output', chunk: text });
   }
 
   public listSessions(): PublicTerminalSession[] {
@@ -236,9 +204,8 @@ export class TerminalManager {
     const spec = buildShellSpawnSpec(chosen);
     const child = spawn(spec.exe, spec.args, {
       cwd: opts.cwd,
-      env: sanitizeTerminalEnv(process.env),
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
+      env: { ...sanitizeTerminalEnv(process.env), TERM: 'xterm-256color' },
+      name: 'xterm-256color', cols: 80, rows: 24,
     });
 
     this.counter += 1;
@@ -253,6 +220,7 @@ export class TerminalManager {
       cwd: opts.cwd,
       projectId: opts.projectId,
       process: child,
+      pendingLine: '',
       status: 'running',
       exitCode: null,
       scrollback: '',
@@ -261,28 +229,13 @@ export class TerminalManager {
     };
     rec.events.setMaxListeners(25);
 
-    child.stdout.on('data', (buf: Buffer) => {
-      this.appendScrollback(rec, buf.toString('utf8'));
-    });
-
-    child.stderr.on('data', (buf: Buffer) => {
-      this.appendScrollback(rec, `\x1b[31m${buf.toString('utf8')}\x1b[0m`);
-    });
-
-    child.on('exit', (code) => {
+    child.onData(text => this.appendScrollback(rec, text));
+    child.onExit(({ exitCode: code }) => {
       rec.status = 'exited';
       rec.exitCode = code ?? 0;
       const exitMsg = `\r\n\x1b[90m[Process exited with code ${rec.exitCode}]\x1b[0m\r\n`;
       rec.scrollback = (rec.scrollback + exitMsg).slice(-MAX_SCROLLBACK_CHARS);
       rec.events.emit('data', { type: 'exit', chunk: exitMsg, exitCode: rec.exitCode });
-    });
-
-    child.on('error', (err) => {
-      rec.status = 'exited';
-      rec.exitCode = 1;
-      const errMsg = `\r\n\x1b[31mFailed to spawn ${chosen.label}: ${err.message}\x1b[0m\r\n`;
-      rec.scrollback = (rec.scrollback + errMsg).slice(-MAX_SCROLLBACK_CHARS);
-      rec.events.emit('data', { type: 'exit', chunk: errMsg, exitCode: 1 });
     });
 
     this.sessions.set(id, rec);
@@ -291,7 +244,7 @@ export class TerminalManager {
 
   public writeInput(id: string, input: string, isCommandLine = false): void {
     const rec = this.getSession(id);
-    if (rec.status !== 'running' || !rec.process.stdin.writable) {
+    if (rec.status !== 'running') {
       throw new Error('Terminal session has exited. Open a new terminal tab to continue.');
     }
     if (isCommandLine) {
@@ -302,25 +255,44 @@ export class TerminalManager {
           throw new Error(dangerReason);
         }
       }
-      rec.process.stdin.write(`${cleaned}${process.platform === 'win32' ? '\r\n' : '\n'}`);
+      rec.pendingLine = '';
+      rec.process.write(cleaned + '\r');
       return;
     }
-    rec.process.stdin.write(input);
+    // Best-effort guard for ordinary typed/pasted lines. A PTY is a trusted
+    // interactive shell, not a sandbox. Never persist or log keystrokes.
+    for (const key of input) {
+      if (key === '\r' || key === '\n') {
+        const line = rec.pendingLine.trim();
+        rec.pendingLine = '';
+        const reason = line && isDangerousTerminalCommand(line);
+        if (reason) {
+          rec.process.write('\x03');
+          throw new Error(reason);
+        }
+      } else if (key === '\x03' || key === '\x15') {
+        rec.pendingLine = '';
+      } else if (key === '\x7f' || key === '\b') {
+        rec.pendingLine = rec.pendingLine.slice(0, -1);
+      } else if (key >= ' ' && rec.pendingLine.length < 1001) {
+        rec.pendingLine += key;
+      }
+    }
+    rec.process.write(input);
+  }
+
+  public resize(id: string, cols: number, rows: number): void {
+    const rec = this.getSession(id);
+    if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 2 || rows < 1 || cols > 1000 || rows > 500) {
+      throw new Error('Invalid terminal dimensions.');
+    }
+    if (rec.status === 'running') rec.process.resize(cols, rows);
   }
 
   public interruptSession(id: string): void {
     const rec = this.getSession(id);
-    if (rec.status !== 'running') return;
-    if (rec.process.stdin.writable) {
-      rec.process.stdin.write('\x03');
-    }
-    if (process.platform !== 'win32') {
-      try {
-        rec.process.kill('SIGINT');
-      } catch {
-        // ignore if already exited
-      }
-    }
+    rec.pendingLine = '';
+    if (rec.status === 'running') rec.process.write('\x03');
   }
 
   public killSession(id: string): boolean {

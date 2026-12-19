@@ -4,6 +4,15 @@ copyright: Copyright © 2026 DevMind Systems
 compression: maximum
 publish: null
 asar: true
+extraResources:
+  - from: node_modules/node-pty
+    to: app.asar.unpacked/dist-server/node_modules/node-pty
+    filter:
+      - package.json
+      - LICENSE
+      - lib/**/*
+      - prebuilds/win32-x64/**/*
+      - "!**/*.pdb"
 asarUnpack:
   - electron/assets/**/*
   - dist-server/**/*

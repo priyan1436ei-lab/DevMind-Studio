@@ -59,10 +59,6 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
   const fitRef = useRef<FitAddon | null>(null);
   const esRef = useRef<EventSource | null>(null);
 
-  // Local line editor state synced seamlessly with the live interactive shell process
-  const lineBufRef = useRef<string>('');
-  const historyRef = useRef<string[]>([]);
-  const histIdxRef = useRef<number>(-1);
   const activeIdRef = useRef<string | null>(null);
   activeIdRef.current = activeId;
 
@@ -70,11 +66,6 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
 
   const sendCommandLine = useCallback(async (sessionId: string, cmdLine: string) => {
     setTermError(null);
-    const trimmed = cmdLine.trim();
-    if (trimmed) {
-      historyRef.current = [trimmed, ...historyRef.current.filter((c) => c !== trimmed)].slice(0, 60);
-    }
-    histIdxRef.current = -1;
     try {
       onStatusChange?.(true);
       await devmindApi.writeTerminalInput(sessionId, cmdLine, true);
@@ -125,8 +116,6 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
 
   const handleInterrupt = async () => {
     if (!activeId) return;
-    lineBufRef.current = '';
-    termRef.current?.write('^C\r\n');
     try {
       await devmindApi.interruptTerminalSession(activeId);
     } catch {
@@ -147,9 +136,10 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
         ]);
         if (cancelled) return;
         setProfiles(profRes.profiles);
-        if (sessRes.sessions.length > 0) {
-          setSessions(sessRes.sessions);
-          setActiveId((curr) => curr ?? sessRes.sessions[0].id);
+        const relevant = sessRes.sessions.filter(s => s.projectId === activeProjectId && s.status === "running");
+        if (relevant.length > 0) {
+          setSessions(relevant);
+          setActiveId((curr) => curr ?? relevant[0].id);
         } else {
           const created = await devmindApi.createTerminalSession({ projectId: activeProjectId });
           if (cancelled) return;
@@ -205,88 +195,25 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
     termRef.current = term;
     fitRef.current = fitAddon;
 
-    const clearCurrentPromptInput = () => {
-      const len = lineBufRef.current.length;
-      if (len > 0) {
-        term.write('\b \b'.repeat(len));
+    // Keep input ordered across asynchronous HTTP requests. The PTY handles echo and line editing.
+    let queue = Promise.resolve();
+    term.attachCustomKeyEventHandler(event => {
+      if (event.ctrlKey && event.key.toLowerCase() === 'c' && term.hasSelection()) {
+        if (event.type === 'keydown') void navigator.clipboard?.writeText(term.getSelection()).catch(() => {});
+        return false;
       }
-      lineBufRef.current = '';
-    };
-
-    const dataDispose = term.onData((data) => {
-      const sid = activeIdRef.current;
-      if (!sid) return;
-
-      // Ctrl+C: copy selection if present, else interrupt running foreground command
-      if (data === '\x03') {
-        const sel = term.getSelection();
-        if (sel) {
-          void navigator.clipboard?.writeText(sel).catch(() => {});
-          term.clearSelection();
-          return;
-        }
-        lineBufRef.current = '';
-        term.write('^C\r\n');
-        void devmindApi.interruptTerminalSession(sid).catch(() => {});
-        return;
-      }
-
-      // Ctrl+L: clear terminal viewport
-      if (data === '\x0c') {
-        term.clear();
-        return;
-      }
-
-      // ArrowUp / ArrowDown command history
-      if (data === '\x1b[A') {
-        if (historyRef.current.length === 0) return;
-        const nextIdx = Math.min(histIdxRef.current + 1, historyRef.current.length - 1);
-        histIdxRef.current = nextIdx;
-        const cmd = historyRef.current[nextIdx];
-        clearCurrentPromptInput();
-        lineBufRef.current = cmd;
-        term.write(cmd);
-        return;
-      }
-      if (data === '\x1b[B') {
-        clearCurrentPromptInput();
-        if (histIdxRef.current <= 0) {
-          histIdxRef.current = -1;
-          return;
-        }
-        const nextIdx = histIdxRef.current - 1;
-        histIdxRef.current = nextIdx;
-        const cmd = historyRef.current[nextIdx];
-        lineBufRef.current = cmd;
-        term.write(cmd);
-        return;
-      }
-
-      // Ignore other ANSI escape cursor sequences cleanly at local prompt
-      if (data.startsWith('\x1b')) return;
-
-      // Enter (\r) submits the line to the persistent system shell
-      if (data === '\r') {
-        const cmd = lineBufRef.current;
-        lineBufRef.current = '';
-        term.write('\r\n');
-        void sendCommandLine(sid, cmd);
-        return;
-      }
-
-      // Backspace (\x7f or \b)
-      if (data === '\x7f' || data === '\b') {
-        if (lineBufRef.current.length > 0) {
-          lineBufRef.current = lineBufRef.current.slice(0, -1);
-          term.write('\b \b');
-        }
-        return;
-      }
-
-      // Printable text / pasted multi-char chunks (normalize newlines cleanly)
-      const cleaned = data.replace(/\r?\n/g, ' ');
-      lineBufRef.current += cleaned;
-      term.write(cleaned);
+      return true;
+    });
+    const dataDispose = term.onData(data => {
+      const id = activeIdRef.current;
+      if (!id) return;
+      queue = queue.then(async () => {
+        await devmindApi.writeTerminalInput(id, data, false);
+      }).catch(error => setTermError(error instanceof Error ? error.message : 'Terminal input failed.'));
+    });
+    const resize = term.onResize(({ cols, rows }) => {
+      const id = activeIdRef.current;
+      if (id) void devmindApi.resizeTerminal(id, cols, rows).catch(() => {});
     });
 
     const resizeObs = new ResizeObserver(() => {
@@ -300,12 +227,13 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
 
     return () => {
       resizeObs.disconnect();
+      resize.dispose();
       dataDispose.dispose();
       term.dispose();
       termRef.current = null;
       fitRef.current = null;
     };
-  }, [sendCommandLine]);
+  }, []);
 
   // Refit and focus xterm whenever visibility changes
   useEffect(() => {
@@ -327,7 +255,8 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
     if (!activeId || !termRef.current) return;
 
     termRef.current.reset();
-    lineBufRef.current = '';
+    void devmindApi.resizeTerminal(activeId, termRef.current.cols, termRef.current.rows).catch(() => {});
+
 
     const es = new EventSource(devmindApi.getTerminalStreamUrl(activeId));
     esRef.current = es;
@@ -347,6 +276,7 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
           chunk?: string;
           exitCode?: number;
         };
+        if (msg.type === 'replay') termRef.current?.reset();
         if (msg.chunk) {
           termRef.current?.write(msg.chunk);
         }
@@ -379,7 +309,7 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
               Shell:
             </span>
             {[
-              { label: 'pwd', cmd: 'pwd' },
+              { label: 'pwd', cmd: activeSession?.profileId === 'cmd' ? 'cd' : 'pwd' },
               { label: 'node -v', cmd: 'node -v' },
               { label: 'git status', cmd: 'git status' },
               { label: 'ls / dir', cmd: activeSession?.profileId === 'cmd' ? 'dir' : 'ls' },
@@ -390,7 +320,7 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
                 disabled={!activeId || activeSession?.status !== 'running'}
                 onClick={() => {
                   if (!activeId) return;
-                  termRef.current?.write(`${preset.cmd}\r\n`);
+
                   void sendCommandLine(activeId, preset.cmd);
                   termRef.current?.focus();
                 }}

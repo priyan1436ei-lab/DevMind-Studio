@@ -334,7 +334,7 @@ export const BottomWorkbenchPanel: React.FC<BottomWorkbenchPanelProps> = ({
             )
           )}
           {activeTab === 'terminal' && (
-            <VsCodeTerminalPane
+            <VsCodeTerminalPane key={activeProjectId}
               activeProjectId={activeProjectId}
               projectName={projectName}
               visible={activeTab === 'terminal' && !collapsed}
