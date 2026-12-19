@@ -198,6 +198,8 @@ export const VsCodeTerminalPane: React.FC<VsCodeTerminalPaneProps> = ({
     // Keep input ordered across asynchronous HTTP requests. The PTY handles echo and line editing.
     let queue = Promise.resolve();
     term.attachCustomKeyEventHandler(event => {
+      // Let Chromium dispatch one native paste instead of sending Ctrl+V to the PTY.
+      if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'v') return false;
       if (event.ctrlKey && event.key.toLowerCase() === 'c' && term.hasSelection()) {
         if (event.type === 'keydown') void navigator.clipboard?.writeText(term.getSelection()).catch(() => {});
         return false;
