@@ -113,6 +113,26 @@ function dedupeById<T extends { id: string }>(items: T[]): T[] {
 export type StudioTheme = 'dark' | 'light' | 'one-dark' | 'tokyo-night' | 'github-dark' | 'cyberpunk';
 type MenuId = 'file' | 'edit' | 'selection' | 'view' | 'go' | 'run' | 'terminal' | 'help' | null;
 
+function snapshotFiles(files: Array<{ path: string; content: string }>) {
+  const excluded = /(^|\/)(\.git|node_modules|\.ssh|\.env[^/]*|\.npmrc|\.netrc|id_rsa|id_ed25519|credentials\.json|[^/]*\.(pem|key|p12|pfx))($|\/)/i;
+  return files.filter(file => !excluded.test(file.path.replace(/\\/g, '/')))
+    .map(({ path, content }) => ({ path, content }));
+}
+
+function downloadLocal(name: string, data: string, type: string) {
+  const link = document.createElement('a');
+  link.download = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  try {
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+}
+
 export function App() {
   const [theme, setTheme] = useState<StudioTheme>(() => {
     try {
@@ -1234,6 +1254,43 @@ export function App() {
                           className="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-[var(--accent-primary)] hover:text-white text-[var(--ink-primary)] transition-colors"
                         >
                           Open / Import Repository...
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!activeFile}
+                          className="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-40"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            if (!activeFile) return;
+                            try {
+                              downloadLocal(activeFile.path.split(/[\\/]/).pop() || 'file.txt', activeFile.content, 'text/plain;charset=utf-8');
+                            } catch {
+                              showToast('Could not start file download.', 'error');
+                            }
+                          }}
+                        >
+                          Download Current File
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!activeProject?.files.length}
+                          className="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-[var(--accent-primary)] hover:text-white disabled:opacity-40"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            if (!activeProject) return;
+                            const files = snapshotFiles(activeProject.files);
+                            if (!files.length) return showToast('No eligible files to export.', 'error');
+                            if (!window.confirm(`Export ${files.length} of ${activeProject.files.length} loaded files as plain JSON? Common secret files are excluded, but source code may still contain secrets. Keep this copy private.`)) return;
+                            try {
+                              const createdAt = new Date().toISOString();
+                              const data = JSON.stringify({ version: 1, project: activeProject.name, createdAt, files }, null, 2);
+                              downloadLocal(`${activeProject.name}-${createdAt}.json`, data, 'application/json');
+                            } catch {
+                              showToast('Could not export project snapshot.', 'error');
+                            }
+                          }}
+                        >
+                          Export Snapshot (JSON)
                         </button>
                         <button
                           type="button"
