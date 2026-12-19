@@ -527,7 +527,12 @@ export async function startServer(
   });
 
   app.delete('/api/v1/local-profiles/:id', requireSession, (req, res) => {
-    const deleted = store.localProfiles.deleteProfile(req.params.id);
+    let deleted: boolean;
+    try {
+      deleted = store.localProfiles.deleteProfile(req.params.id);
+    } catch {
+      return res.status(500).json({ error: 'Could not save local profiles. Check disk space and folder permissions.' });
+    }
     if (!deleted) {
       return res.status(404).json({ error: 'Local profile not found.' });
     }
